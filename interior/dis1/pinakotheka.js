@@ -1,28 +1,9 @@
 /* ===========================
-   PROTEKCJA — FADE-IN
+   USTAWIENIA
 =========================== */
-document.addEventListener("DOMContentLoaded", () => {
-    const overlay = document.getElementById("transition-overlay");
-    setTimeout(() => overlay.classList.add("fade-out"), 50);
+// Zwiększ tę liczbę po podmianie plików obrazów, żeby telefony pobrały nowe wersje.
+const V = 1;
 
-    initLanguage();
-    initSeries();
-    initCarousel();
-    initDescriptionPanel();
-    preloadImages();
-});
-
-/* BLOKADA PRAWEGO KLIKU */
-document.addEventListener("contextmenu", e => e.preventDefault());
-
-/* BLOKADA POWROTU Z CACHE */
-window.addEventListener("pageshow", (event) => {
-    if (event.persisted) window.location.reload();
-});
-
-/* ===========================
-   SYSTEM JĘZYKOWY
-=========================== */
 const translations = {
     pl: {
         title: "Pinakoteka",
@@ -30,7 +11,9 @@ const translations = {
         series_spells: "Zaklęcia",
         desc_title: "Opis",
         close: "Zamknij",
-        back: "Powrót"
+        back: "Powrót",
+        prev: "Poprzedni obraz",
+        next: "Następny obraz"
     },
     en: {
         title: "Pinacotheca",
@@ -38,154 +21,212 @@ const translations = {
         series_spells: "Spells",
         desc_title: "Description",
         close: "Close",
-        back: "Back"
+        back: "Back",
+        prev: "Previous painting",
+        next: "Next painting"
     }
 };
 
-function initLanguage() {
-    const savedLang = localStorage.getItem("cirgon_lang") || "pl";
-    updateLanguage(savedLang);
-
-    document.querySelectorAll(".lang-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.lang === savedLang);
-
-        btn.addEventListener("click", () => {
-            const lang = btn.dataset.lang;
-            localStorage.setItem("cirgon_lang", lang);
-            updateLanguage(lang);
-
-            document.querySelectorAll(".lang-btn").forEach(b =>
-                b.classList.toggle("active", b.dataset.lang === lang)
-            );
-        });
-    });
-}
-
-function updateLanguage(lang) {
-    document.querySelectorAll("[data-key]").forEach(el => {
-        const key = el.dataset.key;
-        if (translations[lang][key]) el.textContent = translations[lang][key];
-    });
-}
-
 /* ===========================
-   SERIE — LISTA OBRAZÓW
+   SERIE
+   pic("plik.jpg", obrót, { pl: "Tytuł", en: "Title" }, { pl: "Opis", en: "Description" })
+   Tytuł i opis są opcjonalne. Obraz bez opisu po dotknięciu nic nie otwiera.
+   Docelowo lepiej obrócić same pliki i podawać obrót 0.
 =========================== */
+const P = "../../assets/img/";
+const pic = (file, rotate = 0, title = {}, desc = {}) => ({ src: P + file, rotate, title, desc });
+
 const series = {
     swiaty: [
-        { src: "../../assets/img/ro01.jpg", rotate: 0 },
-        { src: "../../assets/img/ro02.jpg", rotate: -90 },
-        { src: "../../assets/img/ro03.jpg", rotate: -90 },
-        { src: "../../assets/img/ro04.jpg", rotate: -90 },
-        { src: "../../assets/img/ro05.jpg", rotate: -90 },
-        { src: "../../assets/img/ro06.jpg", rotate: -90 },
-        { src: "../../assets/img/ro07.jpg", rotate: 0 }
+        pic("ro01.jpg"),
+        pic("ro02.jpg", -90),
+        pic("ro03.jpg", -90),
+        pic("ro04.jpg", -90),
+        pic("ro05.jpg", -90),
+        pic("ro06.jpg", -90),
+        pic("ro07.jpg")
     ],
     zaklecia: [
-        { src: "../../assets/img/sp01.jpg", rotate: -90 },
-        { src: "../../assets/img/sp02.jpg", rotate: -90 },
-        { src: "../../assets/img/sp03.jpg", rotate: -90 },
-        { src: "../../assets/img/sp04.jpg", rotate: -90 },
-        { src: "../../assets/img/sp05.jpg", rotate: -90 },
-        { src: "../../assets/img/sp06.jpg", rotate: -90 },
-        { src: "../../assets/img/sp07.jpg", rotate: -90 },
-        { src: "../../assets/img/sp08.jpg", rotate: -90 },
-        { src: "../../assets/img/sp09.jpg", rotate: -90 }
+        pic("sp01.jpg", -90),
+        pic("sp02.jpg", -90),
+        pic("sp03.jpg", -90),
+        pic("sp04.jpg", -90),
+        pic("sp05.jpg", -90),
+        pic("sp06.jpg", -90),
+        pic("sp07.jpg", -90),
+        pic("sp08.jpg", -90),
+        pic("sp09.jpg", -90)
     ]
 };
 
+/* ===========================
+   STAN
+=========================== */
+const $ = id => document.getElementById(id);
+let lang = localStorage.getItem("cirgon_lang") || "pl";
+if (!translations[lang]) lang = "pl";
 let currentSeries = "swiaty";
-let currentIndex = 0;
+let index = 0;
+let token = 0;
+let leaving = false;
+
+const items = () => series[currentSeries];
+const t = key => translations[lang][key] || "";
+const pick = obj => (obj && (obj[lang] || obj.pl)) || "";
+const url = item => item.src + "?v=" + V;
 
 /* ===========================
-   PRELOAD OBRAZÓW
+   JĘZYK
 =========================== */
-function preloadImages() {
-    Object.values(series).flat().forEach(item => {
-        const img = new Image();
-        img.src = item.src;
+function applyLanguage() {
+    document.documentElement.lang = lang;
+    document.title = t("title");
+
+    document.querySelectorAll("[data-key]").forEach(el => { el.textContent = t(el.dataset.key); });
+    document.querySelectorAll("[data-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.aria)));
+    document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+
+    renderMeta();
+    if ($("description-panel").classList.contains("open")) fillPanel();
+}
+
+document.querySelectorAll(".lang-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        lang = btn.dataset.lang;
+        localStorage.setItem("cirgon_lang", lang);
+        applyLanguage();
+    });
+});
+
+/* ===========================
+   OBRAZ
+=========================== */
+function renderMeta() {
+    const item = items()[index];
+    $("art").alt = pick(item.title) || `${t("title")} ${index + 1}`;
+    $("counter").textContent = `${index + 1} / ${items().length}`;
+}
+
+function preloadNeighbors() {
+    const list = items();
+    [1, -1].forEach(step => {
+        const i = (index + step + list.length) % list.length;
+        new Image().src = url(list[i]);
     });
 }
 
-/* ===========================
-   INICJALIZACJA SERII
-=========================== */
-function initSeries() {
-    document.querySelectorAll(".series-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-            document.querySelectorAll(".series-btn").forEach(b => b.classList.remove("active"));
-            btn.classList.add("active");
+function showImage() {
+    const my = ++token;
+    const item = items()[index];
+    const art = $("art");
+    const loader = new Image();
 
-            currentSeries = btn.dataset.series;
-            currentIndex = 0;
-            updateCarouselImage();
-        });
-    });
-}
-
-/* ===========================
-   KARUZELA
-=========================== */
-function initCarousel() {
-    document.getElementById("prev-btn").addEventListener("click", () => {
-        currentIndex = (currentIndex - 1 + series[currentSeries].length) % series[currentSeries].length;
-        updateCarouselImage();
-    });
-
-    document.getElementById("next-btn").addEventListener("click", () => {
-        currentIndex = (currentIndex + 1) % series[currentSeries].length;
-        updateCarouselImage();
-    });
-
-    updateCarouselImage();
-}
-
-/* ===========================
-   ŁADOWANIE OBRAZU + OBRÓT
-=========================== */
-function updateCarouselImage() {
-    const box = document.getElementById("carousel-image");
-    box.classList.remove("visible");
-
-    const item = series[currentSeries][currentIndex];
-    const newImg = new Image();
-
-    newImg.onload = () => {
-        box.style.backgroundImage = `url('${newImg.src}')`;
-        box.style.transform = `rotate(${item.rotate}deg)`;
-        box.classList.add("visible");
+    loader.onload = () => {
+        if (my !== token) return;              // w międzyczasie wybrano inny obraz
+        art.classList.remove("visible");
+        setTimeout(() => {
+            if (my !== token) return;
+            art.src = loader.src;
+            art.style.setProperty("--rot", item.rotate + "deg");
+            art.classList.toggle("swap", Math.abs(item.rotate) === 90);
+            art.classList.add("visible");
+        }, 180);
     };
+    loader.src = url(item);
 
-    newImg.src = item.src + "?v=" + Math.random();
+    renderMeta();
+    preloadNeighbors();
 }
+
+function go(step) {
+    const n = items().length;
+    index = (index + step + n) % n;
+    closePanel();
+    showImage();
+}
+
+$("prev-btn").addEventListener("click", () => go(-1));
+$("next-btn").addEventListener("click", () => go(1));
+
+document.querySelectorAll(".series-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+        document.querySelectorAll(".series-btn").forEach(b => {
+            b.classList.remove("active");
+            b.setAttribute("aria-pressed", "false");
+        });
+        btn.classList.add("active");
+        btn.setAttribute("aria-pressed", "true");
+
+        currentSeries = btn.dataset.series;
+        index = 0;
+        closePanel();
+        showImage();
+    });
+});
+
+/* ===========================
+   GESTY: przesunięcie = następny/poprzedni, dotknięcie = opis
+=========================== */
+let startX = null;
+const stage = $("stage");
+
+stage.addEventListener("pointerdown", e => { startX = e.clientX; });
+stage.addEventListener("pointercancel", () => { startX = null; });
+stage.addEventListener("pointerup", e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    startX = null;
+
+    if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
+    else if (Math.abs(dx) < 10) openPanel();
+});
 
 /* ===========================
    PANEL OPISU
 =========================== */
-function initDescriptionPanel() {
-    const panel = document.getElementById("description-panel");
-    const closeBtn = document.getElementById("close-desc");
-
-    document.getElementById("carousel-image").addEventListener("click", () => {
-        panel.classList.add("open");
-        document.getElementById("desc-text").textContent =
-            "Tutaj możesz dodać opis obrazu. (Możemy później zrobić system opisów per obraz.)";
-    });
-
-    closeBtn.addEventListener("click", () => {
-        panel.classList.remove("open");
-    });
+function fillPanel() {
+    const item = items()[index];
+    $("desc-title").textContent = pick(item.title) || t("desc_title");
+    $("desc-text").textContent = pick(item.desc);
 }
 
-/* ===========================
-   POWRÓT NA PLAC BRAMNY
-=========================== */
-document.getElementById("back-btn").addEventListener("click", () => {
-    const overlay = document.getElementById("transition-overlay");
-    overlay.classList.remove("fade-out");
-    overlay.style.opacity = "1";
+function openPanel() {
+    const item = items()[index];
+    if (!pick(item.title) && !pick(item.desc)) return;   // brak opisu: nic się nie otwiera
+    fillPanel();
+    $("description-panel").classList.add("open");
+    $("close-desc").focus();
+}
 
-    setTimeout(() => {
-        window.location.href = "../../district/dis1/dis1_gatesquare.html";
-    }, 300);
+function closePanel() {
+    $("description-panel").classList.remove("open");
+}
+
+$("close-desc").addEventListener("click", closePanel);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePanel(); });
+
+/* ===========================
+   PRZEJŚCIA
+=========================== */
+const overlay = $("transition-overlay");
+
+$("back-btn").addEventListener("click", () => {
+    if (leaving) return;
+    leaving = true;
+    overlay.classList.remove("fade-out");
+    setTimeout(() => { window.location.href = "../../district/dis1/dis1_gatesquare.html"; }, 600);
 });
+
+window.addEventListener("pageshow", e => {
+    if (e.persisted) {
+        leaving = false;
+        overlay.classList.add("fade-out");
+    }
+});
+
+/* ===========================
+   START
+=========================== */
+applyLanguage();
+showImage();
+requestAnimationFrame(() => overlay.classList.add("fade-out"));
