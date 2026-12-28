@@ -2,65 +2,49 @@
 <html lang="pl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Pinakoteka</title>
-    <link rel="stylesheet" href="pinakotheka.css">
-</head>
 
+    <link rel="stylesheet" href="pinakotheka.css">
+    <link rel="stylesheet" href="../../assets/css/security/protection.css">
+</head>
 <body>
 
-    <!-- PROTEKCJA: overlay fade -->
     <div id="transition-overlay"></div>
 
-    <!-- PANEL JĘZYKOWY -->
+    <button id="back-btn" class="top-btn" data-key="back">Powrót</button>
+
     <div id="lang-panel">
-        <button class="lang-btn" data-lang="pl">PL</button>
-        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="pl" aria-label="Polski">PL</button>
+        <button class="lang-btn" data-lang="en" aria-label="English">EN</button>
     </div>
 
-    <!-- POWRÓT -->
-    <button id="back-btn" class="back-btn" data-key="back">Powrót</button>
-
-    <!-- NAGŁÓWEK -->
-    <header id="pina-header">
+    <main id="pina">
         <h1 data-key="title">Pinakoteka</h1>
-    </header>
 
-    <!-- PRZYCISKI SERII -->
-    <div id="series-selector">
-        <button class="series-btn active" data-series="swiaty" data-key="series_worlds">
-            Światy równo‑odległe
-        </button>
-
-        <button class="series-btn" data-series="zaklecia" data-key="series_spells">
-            Zaklęcia
-        </button>
-    </div>
-
-    <!-- KARUZELA -->
-    <div id="carousel-container">
-
-        <button id="prev-btn" class="nav-btn">&#10094;</button>
-
-        <div id="carousel">
-            <div id="image-wrapper">
-                <div id="carousel-image"></div>
-            </div>
+        <div id="series-selector">
+            <button class="series-btn active" data-series="swiaty" data-key="series_worlds" aria-pressed="true">Światy równo‑odległe</button>
+            <button class="series-btn" data-series="zaklecia" data-key="series_spells" aria-pressed="false">Zaklęcia</button>
         </div>
 
-        <button id="next-btn" class="nav-btn">&#10095;</button>
-
-    </div>
-
-    <!-- PANEL OPISU -->
-    <div id="description-panel">
-        <div id="description-content">
-            <h2 data-key="desc_title">Opis</h2>
-            <p id="desc-text"></p>
+        <div id="stage">
+            <img id="art" alt="">
         </div>
+
+        <div id="controls">
+            <button id="prev-btn" class="nav-btn" data-aria="prev" aria-label="Poprzedni">&#10094;</button>
+            <span id="counter" aria-live="polite"></span>
+            <button id="next-btn" class="nav-btn" data-aria="next" aria-label="Następny">&#10095;</button>
+        </div>
+    </main>
+
+    <div id="description-panel" role="dialog" aria-modal="true" aria-labelledby="desc-title">
+        <h2 id="desc-title"></h2>
+        <p id="desc-text"></p>
         <button id="close-desc" data-key="close">Zamknij</button>
     </div>
 
+    <script type="module" src="../../assets/js/security/protection.js"></script>
     <script src="pinakotheka.js"></script>
 </body>
 </html>
